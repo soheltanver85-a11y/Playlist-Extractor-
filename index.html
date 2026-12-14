@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live TV Playlist Extractor (Single File)</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --card-2: #1e293b;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --success: #059669;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .app {
+      max-width: 820px;
+      margin: 0 auto;
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 18px;
+    }
+
+    .header h1 {
+      margin: 0 0 6px;
+      font-size: 22px;
+      color: #60a5fa;
+    }
+
+    .header p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    input[type="url"],
+    input[type="text"],
+    textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 11px 12px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    input:focus,
+    textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 11px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      background: var(--accent);
+      transition: 0.15s ease;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #2b3a52;
+    }
+
+    .btn-success {
+      background: var(--success);
+    }
+
+    .btn-success:hover:not(:disabled) {
+      background: #047857;
+    }
+
+    .status {
+      margin-top: 10px;
+      font-size: 13px;
+      color: #fbbf24;
+      min-height: 20px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .tab {
+      background: var(--bg);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .tab.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    textarea#outputArea {
+      height: 320px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      color: #7dd3fc;
+      resize: vertical;
+    }
+
+    .stats {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    details summary {
+      cursor: pointer;
+      font-size: 13px;
+      color: #93c5fd;
+      font-weight: 600;
+    }
+
+    .proxy-note {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <h1>Live TV Playlist Extractor</h1>
+      <p>শুধুমাত্র একটি index.html ফাইলে — ওয়েবসাইট লিংক বা M3U সোর্স থেকে লোগো, নাম ও স্ট্রিম লিংক বের করুন</p>
+    </div>
+
+    <div class="panel">
+      <label for="sourceUrl">লাইভ টিভি ওয়েবসাইট বা প্লেলিস্টের লিংক</label>
+      <input
+        type="url"
+        id="sourceUrl"
+        placeholder="https://example-tv-site.com বা https://example.com/playlist.m3u"
+      />
+
+      <div class="row">
+        <button id="extractBtn" onclick="extractFromUrl()">লিংক থেকে বের করুন</button>
+        <button class="btn-secondary" onclick="parseRawInput()">নিচের Raw কোড/M3U পার্স করুন</button>
+        <button class="btn-secondary" onclick="loadSample()">উদাহরণ দিন</button>
+      </div>
+
+      <div class="status" id="statusBox"></div>
+
+      <details style="margin-top: 12px;">
+        <summary>কাস্টম CORS Proxy সেটিংস (ঐচ্ছিক)</summary>
+        <div style="margin-top: 10px;">
+          <label for="customProxy">নিজের Proxy Prefix দিন (যদি ডিফল্টগুলো ব্লক করে)</label>
+          <input
+            type="text"
+            id="customProxy"
+            placeholder="যেমন: https://corsproxy.io/?"
+          />
+          <div class="proxy-note">
+            ডিফল্টভাবে একাধিক ফ্রি CORS proxy স্বয়ংক্রিয়ভাবে চেষ্টা করা হয়। সব proxy ব্লক করলে নিচের বক্সে সরাসরি HTML বা M3U টেক্সট পেস্ট করে পার্স করতে পারবেন।
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <div class="panel">
+      <label for="rawInput">Raw HTML / M3U / টেক্সট ইনপুট (সরাসরি পেস্ট করেও পার্স করা যায়)</label>
+      <textarea
+        id="rawInput"
+        style="height: 110px; font-family: monospace; font-size: 12px;"
+        placeholder="কোনো সাইটের সোর্স কোড বা #EXTINF প্লেলিস্ট এখানে পেস্ট করতে পারেন..."
+      ></textarea>
+    </div>
+
+    <div class="panel">
+      <div class="stats" id="statsBox">মোট চ্যানেল: 0</div>
+
+      <div class="tabs">
+        <button type="button" class="tab active" id="tabOrder" onclick="setMode('order')">
+          লোগো ➔ নাম ➔ লিংক
+        </button>
+        <button type="button" class="tab" id="tabLabeled" onclick="setMode('labeled')">
+          লেবেলসহ লিস্ট
+        </button>
+        <button type="button" class="tab" id="tabM3u" onclick="setMode('m3u')">
+          M3U ফরম্যাট
+        </button>
+      </div>
+
+      <textarea id="outputArea" readonly placeholder="এখানে ফলাফল দেখাবে..."></textarea>
+
+      <div class="row">
+        <button class="btn-success" onclick="copyResult()">কপি করুন</button>
+        <button class="btn-secondary" onclick="downloadResult()">ডাউনলোড করুন</button>
+        <button class="btn-secondary" onclick="clearAll()">ক্লিয়ার</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let extractedChannels = [];
+    let outputMode = 'order';
+
+    const DEFAULT_PROXIES = [
+      u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
+      u => `https://corsproxy.io/?${encodeURIComponent(u)}`,
+      u => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`
+    ];
+
+    function setStatus(msg, isError = false) {
+      const box = document.getElementById('statusBox');
+      box.style.color = isError ? '#f87171' : '#fbbf24';
+      box.textContent = msg;
+    }
+
+    function setMode(mode) {
+      outputMode = mode;
+      document.getElementById('tabOrder').classList.toggle('active', mode === 'order');
+      document.getElementById('tabLabeled').classList.toggle('active', mode === 'labeled');
+      document.getElementById('tabM3u').classList.toggle('active', mode === 'm3u');
+      renderOutput();
+    }
+
+    function resolveUrl(possibleUrl, baseUrl) {
+      if (!possibleUrl) return '';
+      const trimmed = possibleUrl.trim();
+      if (/^https?:\/\//i.test(trimmed)) return trimmed;
+      if (trimmed.startsWith('//')) return 'https:' + trimmed;
+      if (!baseUrl) return trimmed;
+      try {
+        return new URL(trimmed, baseUrl).href;
+      } catch {
+        return trimmed;
+      }
+    }
+
+    function loadSample() {
+      const sample = `#EXTINF:-1 tvg-id="" tvg-logo="https://i.postimg.cc/FzbDY1QB/2026-IPL-logo.jpg" group-title="Sports",IPL
+https://Genz2.zibobdixserver.top/101/index.m3u8`;
+      document.getElementById('rawInput').value = sample;
+      parseContent(sample, '');
+      setStatus('উদাহরণ পার্স করা হয়েছে।');
+    }
+
+    async function fetchWithProxies(targetUrl) {
+      const customPrefix = document.getElementById('customProxy').value.trim();
+      const candidates = [];
+
+      if (customPrefix) {
+        candidates.push(customPrefix + encodeURIComponent(targetUrl));
+      }
+      DEFAULT_PROXIES.forEach(fn => candidates.push(fn(targetUrl)));
+      candidates.push(targetUrl);
+
+      let lastError = null;
+      for (const proxyUrl of candidates) {
+        try {
+          const resp = await fetch(proxyUrl);
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          const text = await resp.text();
+          if (text && text.trim().length > 0) {
+            return text;
+          }
+        } catch (err) {
+          lastError = err;
+        }
+      }
+      throw new Error(lastError ? lastError.message : 'সোর্স লোড করা যায়নি');
+    }
+
+    async function extractFromUrl() {
+      const urlInput = document.getElementById('sourceUrl').value.trim();
+      if (!urlInput) {
+        setStatus('অনুগ্রহ করে একটি ওয়েবসাইট বা প্লেলিস্টের লিংক দিন।', true);
+        return;
+      }
+
+      const btn = document.getElementById('extractBtn');
+      btn.disabled = true;
+      setStatus('সোর্স ডাটা আনা হচ্ছে...');
+
+      try {
+        const text = await fetchWithProxies(urlInput);
+        document.getElementById('rawInput').value = text;
+        parseContent(text, urlInput);
+        setStatus(`সম্পন্ন হয়েছে! ${extractedChannels.length}টি চ্যানেল পাওয়া গেছে।`);
+      } catch (err) {
+        setStatus(
+          `সরাসরি ফেচ করা যায়নি (${err.message})। সাইটটি CORS বা সুরক্ষা দিয়ে আটকে থাকতে পারে—সাইটের সোর্স কোড বা M3U নিচের বক্সে পেস্ট করে পার্স করুন।`,
+          true
+        );
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function parseRawInput() {
+      const raw = document.getElementById('rawInput').value.trim();
+      const baseUrl = document.getElementById('sourceUrl').value.trim();
+      if (!raw) {
+        setStatus('পার্স করার জন্য Raw বক্সে কোড বা M3U দিন।', true);
+        return;
+      }
+      parseContent(raw, baseUrl);
+      setStatus(`Raw ডাটা পার্স করা হয়েছে! ${extractedChannels.length}টি চ্যানেল পাওয়া গেছে।`);
+    }
+
+    function parseContent(content, baseUrl) {
+      const channels = [];
+      const seenUrls = new Set();
+
+      // ১. M3U / #EXTINF ফরম্যাট পার্স করা
+      const lines = content.split(/\r?\n/);
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (line.startsWith('#EXTINF')) {
+          const logoMatch = line.match(/tvg-logo=["']([^"']*)["']/i);
+          const commaIdx = line.lastIndexOf(',');
+          const name = commaIdx !== -1 ? line.slice(commaIdx + 1).trim() : 'Live Channel';
+
+          let streamUrl = '';
+          for (let j = i + 1; j < lines.length; j++) {
+            const nextLine = lines[j].trim();
+            if (!nextLine || nextLine.startsWith('#')) continue;
+            if (/^https?:\/\//i.test(nextLine) || nextLine.includes('.m3u8')) {
+              streamUrl = resolveUrl(nextLine, baseUrl);
+              i = j;
+              break;
+            }
+          }
+
+          if (streamUrl && !seenUrls.has(streamUrl)) {
+            seenUrls.add(streamUrl);
+            channels.push({
+              logo: resolveUrl(logoMatch ? logoMatch[1] : '', baseUrl),
+              name: name || `Channel ${channels.length + 1}`,
+              url: streamUrl
+            });
+          }
+        }
+      }
+
+      // ২. HTML ডকুমেন্ট থেকে কার্ড/লিংক/লোগো ও .m3u8 বের করা
+      if (channels.length === 0 && /<html|<body|<div|<a|<img/i.test(content)) {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(content, 'text/html');
+        const m3u8Pattern = /https?:\/\/[^\s"'<>\\]+\.m3u8[^\s"'<>\\]*/gi;
+
+        doc.querySelectorAll('a, div, li, article, button, source, video').forEach(el => {
+          const htmlChunk = el.outerHTML || '';
+          const matches = htmlChunk.match(m3u8Pattern);
+          if (matches && matches.length > 0) {
+            const streamUrl = resolveUrl(matches[0], baseUrl);
+            if (!seenUrls.has(streamUrl)) {
+              const imgEl = el.querySelector('img');
+              const rawLogo = imgEl
+                ? (imgEl.getAttribute('src') || imgEl.getAttribute('data-src') || '')
+                : '';
+              const logo = resolveUrl(rawLogo, baseUrl);
+
+              let name =
+                el.getAttribute('title') ||
+                el.getAttribute('data-name') ||
+                (imgEl ? imgEl.getAttribute('alt') : '') ||
+                (el.textContent || '').trim().split('\n')[0] ||
+                '';
+              name = name.replace(/\s+/g, ' ').trim();
+              if (name.length > 60) name = name.slice(0, 60);
+
+              seenUrls.add(streamUrl);
+              channels.push({
+                logo,
+                name: name || `Channel ${channels.length + 1}`,
+                url: streamUrl
+              });
+            }
+          }
+        });
+
+        // শুধু .m3u8 লিংক থাকলে সেগুলো যুক্ত করা
+        const allM3u8 = content.match(m3u8Pattern) || [];
+        const fallbackLogo = resolveUrl(
+          (doc.querySelector('link[rel*="icon"]') || {}).getAttribute
+            ? doc.querySelector('link[rel*="icon"]').getAttribute('href') || ''
+            : '',
+          baseUrl
+        );
+        const pageTitle = (doc.title || 'Live Channel').trim();
+
+        allM3u8.forEach((rawUrl, idx) => {
+          const streamUrl = resolveUrl(rawUrl, baseUrl);
+          if (!seenUrls.has(streamUrl)) {
+            seenUrls.add(streamUrl);
+            channels.push({
+              logo: fallbackLogo,
+              name: `${pageTitle} ${idx + 1}`,
+              url: streamUrl
+            });
+          }
+        });
+      }
+
+      // ৩. সাধারণ টেক্সটে ছড়ানো .m3u8 লিংক থাকলে ধরা
+      if (channels.length === 0) {
+        const plainMatches = content.match(/https?:\/\/[^\s"'<>\\]+\.m3u8[^\s"'<>\\]*/gi) || [];
+        plainMatches.forEach((rawUrl, idx) => {
+          const streamUrl = resolveUrl(rawUrl, baseUrl);
+          if (!seenUrls.has(streamUrl)) {
+            seenUrls.add(streamUrl);
+            channels.push({
+              logo: '',
+              name: `Channel ${idx + 1}`,
+              url: streamUrl
+            });
+          }
+        });
+      }
+
+      extractedChannels = channels;
+      renderOutput();
+    }
+
+    function renderOutput() {
+      const out = document.getElementById('outputArea');
+      const stats = document.getElementById('statsBox');
+      stats.textContent = `মোট চ্যানেল: ${extractedChannels.length}`;
+
+      if (extractedChannels.length === 0) {
+        out.value = '';
+        return;
+      }
+
+      if (outputMode === 'order') {
+        out.value = extractedChannels
+          .map(ch => `${ch.logo}\n${ch.name}\n${ch.url}`)
+          .join('\n\n');
+      } else if (outputMode === 'labeled') {
+        out.value = extractedChannels
+          .map(ch => `লোগো: ${ch.logo}\nনাম: ${ch.name}\nলিংক: ${ch.url}`)
+          .join('\n\n');
+      } else {
+        let m3u = '#EXTM3U\n';
+        extractedChannels.forEach(ch => {
+          m3u += `#EXTINF:-1 tvg-id="" tvg-logo="${ch.logo}" group-title="Live",${ch.name}\n${ch.url}\n`;
+        });
+        out.value = m3u.trim();
+      }
+    }
+
+    function copyResult() {
+      const out = document.getElementById('outputArea');
+      if (!out.value) return;
+      navigator.clipboard?.writeText(out.value).catch(() => {
+        out.select();
+        document.execCommand('copy');
+      });
+      setStatus('আউটপুট কপি করা হয়েছে।');
+    }
+
+    function downloadResult() {
+      const text = document.getElementById('outputArea').value;
+      if (!text) return;
+      const ext = outputMode === 'm3u' ? 'm3u' : 'txt';
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `playlist.${ext}`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function clearAll() {
+      extractedChannels = [];
+      document.getElementById('rawInput').value = '';
+      document.getElementById('outputArea').value = '';
+      document.getElementById('statsBox').textContent = 'মোট চ্যানেল: 0';
+      setStatus('সব মুছে ফেলা হয়েছে।');
+    }
+  </script>
+</body>
+</html>
